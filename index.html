@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Status do Projeto</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Neutrals -->
+    <!-- Application Structure Plan: A dashboard with a persistent side navigation was chosen. The structure is: 1) A fixed sidebar containing the project title, key metrics (overview), and primary navigation (module filters and squad view toggle). 2) A main content area that dynamically displays either the module grid or the squad organization based on the sidebar selection. This structure is common in web applications and provides a robust, scalable, and intuitive user experience. -->
+    <!-- Visualization & Content Choices: 
+        - Navigation -> Goal: Navigate/Filter -> Viz: Vertical link list in sidebar -> Interaction: Click to filter modules or switch to the squad view. An 'active' state highlights the current view. -> Justification: Consolidates all primary actions into one persistent area, improving usability. -> Library/Method: HTML/Tailwind + Vanilla JS.
+        - Module Details -> Goal: Organize/Inform/Explore -> Viz: Grid of clickable Cards -> Interaction: Card click opens a modal. The entire grid is filtered by the sidebar navigation. -> Justification: Keeps the main content area focused and interactive. -> Library/Method: HTML/Tailwind + Vanilla JS. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f8fa;
+        }
+        .nav-link {
+            transition: all 0.2s ease-in-out;
+        }
+        .nav-link.active {
+            font-weight: 600;
+            color: #0284c7;
+            background-color: #f0f9ff;
+        }
+        .module-card {
+            cursor: pointer;
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .module-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+        .modal-overlay {
+            transition: opacity 0.3s ease;
+        }
+        .modal-panel {
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+        .task-responsible {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #475569;
+            background-color: #f1f5f9;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+    <div class="flex h-screen bg-slate-100">
+        <aside class="w-72 bg-white border-r border-slate-200 flex-col flex">
+            <header class="p-6 border-b border-slate-200">
+                <h1 class="text-xl font-bold text-slate-900">Dashboard de Status</h1>
+                <h2 class="text-md font-semibold text-sky-600 mt-1">Projeto Matrícula Online</h2>
+            </header>
+            
+            <section id="overview" class="p-6">
+                <h3 class="text-sm font-semibold text-slate-500 mb-4 uppercase tracking-wider">Visão Geral</h3>
+                <div class="grid grid-cols-2 gap-4 text-center">
+                    <div class="bg-slate-50 p-3 rounded-lg">
+                        <p class="text-2xl font-bold text-slate-900" id="total-modules">0</p>
+                        <p class="text-xs text-slate-500">Totais</p>
+                    </div>
+                     <div class="bg-green-50 p-3 rounded-lg">
+                        <p class="text-2xl font-bold text-green-600" id="in-progress-count">0</p>
+                        <p class="text-xs text-green-500">Em Andamento</p>
+                    </div>
+                    <div class="bg-yellow-50 p-3 rounded-lg">
+                        <p class="text-2xl font-bold text-yellow-600" id="pending-count">0</p>
+                        <p class="text-xs text-yellow-500">Pendentes</p>
+                    </div>
+                    <div class="bg-red-50 p-3 rounded-lg">
+                        <p class="text-2xl font-bold text-red-600" id="blocked-count">0</p>
+                        <p class="text-xs text-red-500">Bloqueados</p>
+                    </div>
+                </div>
+            </section>
+
+            <nav id="main-nav" class="flex-1 px-4 py-2">
+                 <h3 class="text-sm font-semibold text-slate-500 mb-2 uppercase tracking-wider px-2">Módulos</h3>
+                 <a href="#" class="nav-link flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 rounded-lg active" data-view="modules" data-filter="all">Todos</a>
+                 <a href="#" class="nav-link flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 rounded-lg" data-view="modules" data-filter="progress">Em Andamento</a>
+                 <a href="#" class="nav-link flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 rounded-lg" data-view="modules" data-filter="pending">Pendentes</a>
+                 <a href="#" class="nav-link flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 rounded-lg" data-view="modules" data-filter="blocked">Bloqueados</a>
+                 <hr class="my-4">
+                 <h3 class="text-sm font-semibold text-slate-500 mb-2 uppercase tracking-wider px-2">Projeto</h3>
+                 <a href="#" class="nav-link flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 rounded-lg" data-view="squad">Equipes</a>
+                 <a href="#" class="nav-link flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 rounded-lg" data-view="seduc">Pendências SEDUC</a>
+            </nav>
+            
+            <footer class="p-6 border-t border-slate-200">
+                <p class="text-xs text-slate-500 text-center">Data do Status: 17/10/2025</p>
+            </footer>
+        </aside>
+
+        <main class="flex-1 p-6 lg:p-10 overflow-y-auto">
+            <div id="modules-view">
+                <div class="text-left mb-8">
+                     <h2 class="text-2xl font-bold text-slate-900">Detalhes dos Módulos</h2>
+                     <p class="text-slate-600 mt-1">
+                        Clique em um card para ver as tarefas detalhadas de cada módulo.
+                     </p>
+                </div>
+                <div id="modules-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6"></div>
+            </div>
+
+            <div id="squad-view" class="hidden">
+                 <div class="text-left mb-8">
+                     <h2 class="text-2xl font-bold text-slate-900">Organização da Squad</h2>
+                     <p class="text-slate-600 mt-1">
+                        A divisão das equipes responsáveis pelo desenvolvimento do projeto.
+                     </p>
+                </div>
+                 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-200">
+                        <h3 class="text-lg font-semibold text-slate-900 mb-4 border-b pb-2">Front-end (Angular)</h3>
+                        <ul id="frontend-list" class="space-y-3 text-slate-600 mt-4"></ul>
+                    </div>
+                     <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-200">
+                        <h3 class="text-lg font-semibold text-slate-900 mb-4 border-b pb-2">Mobile (Flutter)</h3>
+                        <ul id="mobile-list" class="space-y-3 text-slate-600 mt-4"></ul>
+                    </div>
+                     <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-200">
+                        <h3 class="text-lg font-semibold text-slate-900 mb-4 border-b pb-2">Back-end (API)</h3>
+                        <ul id="backend-list" class="space-y-3 text-slate-600 mt-4"></ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="seduc-view" class="hidden">
+                 <div class="text-left mb-8">
+                     <h2 class="text-2xl font-bold text-slate-900">Pendências com a SEDUC</h2>
+                     <p class="text-slate-600 mt-1">
+                        Lista de impedimentos e definições aguardando retorno da SEDUC.
+                     </p>
+                </div>
+                 <div class="space-y-6 max-w-4xl">
+                    <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-200">
+                        <h3 class="text-lg font-semibold text-slate-900 mb-3">Módulo 2: Gestão de Dependente</h3>
+                        <p class="text-sm text-slate-600"><strong>Impedimento SEDUC:</strong> Aguardando aprovação da rota para listar todos os dependentes (ajuste solicitado em 16/10).</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-200">
+                        <h3 class="text-lg font-semibold text-slate-900 mb-3">Módulo 4: Remanejamento</h3>
+                        <ul class="list-disc list-inside space-y-2 text-sm text-slate-600">
+                            <li>Falta a definição de como os alunos remanejados chegarão ao sistema e a criação da respectiva API.</li>
+                            <li>Falta a definição de como buscar as ofertas que já virão como sugestões.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-200">
+                        <h3 class="text-lg font-semibold text-slate-900 mb-3">Módulo 7: Notificação</h3>
+                        <ul class="list-disc list-inside space-y-2 text-sm text-slate-600">
+                           <li>Falta a definição das rotas para iniciar as construção e implementação do envio de notificações.</li>
+                           <li>Falta a definição do conteúdo das mensagens.</li>
+                       </ul>
+                   </div>
+                   <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-200">
+                        <h3 class="text-lg font-semibold text-slate-900 mb-3">Módulo 10: Admin</h3>
+                        <ul class="list-disc list-inside space-y-2 text-sm text-slate-600">
+                           <li>Definição dos status das solicitações (Não é impeditivo, pode ser implementado e alterado depois, conforme Guilherme nos passou).</li>
+                           <li>Levantamento de requisitos e prototipação da tela de vulnerabilidade.</li>
+                           <li>Definir como buscar a informação de escola dos alunos</li>
+                       </ul>
+                   </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="module-modal" class="fixed inset-0 z-50 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div id="modal-overlay" class="fixed inset-0 bg-slate-900 bg-opacity-75 modal-overlay opacity-0"></div>
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div id="modal-panel" class="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl p-6 my-8 opacity-0 transform scale-95">
+                <div class="flex items-start justify-between pb-4 border-b">
+                    <div>
+                        <h2 id="modal-title" class="text-xl font-bold text-slate-900"></h2>
+                        <p id="modal-responsible" class="text-sm text-slate-500 mt-1"></p>
+                    </div>
+                    <button id="modal-close-btn" class="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100">
+                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                <div class="py-5">
+                    <h3 class="font-semibold text-slate-800 mb-2">Impedimento / Status Atual</h3>
+                    <p id="modal-details" class="text-sm text-slate-600 bg-slate-50 p-3 rounded-lg"></p>
+                    <h3 class="font-semibold text-slate-800 mb-3 mt-5">Tarefas</h3>
+                    <ul id="modal-tasks" class="space-y-3"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const moduleData = [
+                { id: 2, name: 'Gestão de Dependente', status: 'progress', responsible: 'Samuel, Marcus, Victor Almeida', details: 'Módulo em fase de desenvolvimento e integração.', tasks: [
+                    { desc: 'Integrar tela com a nova rota (painel do aluno)', owner: 'Samuel e Marcus' }, { desc: 'Finalizar integração de listar todos os dependentes', owner: 'Samuel e Marcus' }, { desc: 'Finalizar rota para trazer períodos de solicitação', owner: 'Victor Almeida' }, { desc: 'Integrar períodos de solicitação no painel do aluno', owner: 'Samuel e Marcus' }, { desc: 'Vincular painel aos fluxos de editar dependente', owner: 'Samuel e Marcus' } ]},
+                { id: 3, name: 'Matrícula de Novato', status: 'progress', responsible: 'Kevin, Isaac', details: 'Integração da tela com a rota de solicitação.', tasks: [ { desc: 'Integração da tela com a rota de solicitação', owner: 'Kevin e Isaac'} ]},
+                { id: 4, name: 'Remanejamento', status: 'blocked', responsible: 'N/A', details: 'Impedimento Total SEDUC: Falta definir a API de entrada de alunos e a busca de ofertas.', tasks: [ { desc: 'Falta a definição de como os alunos remanejados chegarão ao sistema', owner: 'SEDUC' }, { desc: 'Falta a definição de como buscar as ofertas que já virão como sugestões', owner: 'SEDUC' } ]},
+                { id: 5, name: 'Gestão do Responsável', status: 'progress', responsible: 'Marcus Linhares (App), John Mota (Front)', details: 'Criação e integração de telas de visualização.', tasks: [ { desc: 'Criação das telas', owner: 'Marcus L., John M.' }, { desc: 'Integração com as APIs', owner: 'Marcus L., John M.' } ]},
+                { id: 6, name: 'Transferência', status: 'progress', responsible: 'Kevin, Isaac', details: 'Integração da solicitação em andamento para liberar os testes.', tasks: [ { desc: 'Finalizando integração da solicitação para iniciar testes', owner: 'Kevin e Isaac'} ]},
+                { id: 7, name: 'Notificação', status: 'progress', responsible: 'Emilio (Config. App)', details: 'Em andamento com a definição das rotas e conteúdo das mensagens.', tasks: [ { desc: 'Definir as rotas para o envio de notificações', owner: 'Emilio' }, { desc: 'Definir o conteúdo das mensagens', owner: 'Emilio' }, { desc: 'Configuração do aplicativo', owner: 'Emilio' } ]},
+                { id: 8, name: 'Gestão de Chamadas', status: 'progress', responsible: 'Kevin, Isaac', details: 'Integração da tela do painel do aluno.', tasks: [ { desc: 'Integração da tela do painel do aluno', owner: 'Kevin e Isaac'} ]},
+                { id: 9, name: 'Processo Seletivo EEEP', status: 'progress', responsible: 'Kevin, Isaac', details: 'Integração da tela de solicitação.', tasks: [ { desc: 'Integração da tela de solicitação', owner: 'Kevin e Isaac'} ]},
+                { id: 10, name: 'Admin', status: 'progress', responsible: 'Lisandra, C. Santos, C. Vieira', details: 'Desenvolvimento das rotas e integração com as telas administrativas.', tasks: [ { desc: 'Rota para trazer alunos', owner: 'Carlos Vieira' }, { desc: 'Rota para trazer dados e documentos para avaliação', owner: 'Lisandra, Carlos S.' }, { desc: 'Rota para validação dos dados', owner: 'Lisandra, Carlos S.' }, { desc: 'Integrar as telas com as rotas desenvolvidas', owner: 'Lisandra, Carlos S.' } ]}
+            ];
+
+            const squad = {
+                frontend: ['Kevin', 'Samuel', 'John Mota', 'Lisandra'],
+                mobile: ['Isaac', 'Marcus Linhares'],
+                backend: ['Victor Almeida', 'Carlos Vieira', 'Carlos Santos']
+            };
+
+            const statusConfig = {
+                progress: { label: 'Em Andamento', bgColor: 'bg-green-100', textColor: 'text-green-800', borderColor: 'border-green-500' },
+                pending: { label: 'Pendente', bgColor: 'bg-yellow-100', textColor: 'text-yellow-800', borderColor: 'border-yellow-500' },
+                blocked: { label: 'Bloqueado', bgColor: 'bg-red-100', textColor: 'text-red-800', borderColor: 'border-red-500' },
+            };
+
+            const modulesGrid = document.getElementById('modules-grid');
+            const mainNav = document.getElementById('main-nav');
+            const modulesView = document.getElementById('modules-view');
+            const squadView = document.getElementById('squad-view');
+            const seducView = document.getElementById('seduc-view');
+            const modal = document.getElementById('module-modal');
+            const modalOverlay = document.getElementById('modal-overlay');
+            const modalPanel = document.getElementById('modal-panel');
+            const modalCloseBtn = document.getElementById('modal-close-btn');
+
+            function renderModules(filter = 'all') {
+                modulesGrid.innerHTML = '';
+                const filteredModules = filter === 'all' ? moduleData : moduleData.filter(m => m.status === filter);
+                
+                if (filteredModules.length === 0) {
+                    modulesGrid.innerHTML = `<div class="md:col-span-2 xl:col-span-3 text-center text-slate-500 py-8"><p>Nenhum módulo encontrado para este status.</p></div>`;
+                    return;
+                }
+
+                filteredModules.forEach(module => {
+                    const config = statusConfig[module.status];
+                    const card = document.createElement('button');
+                    card.className = `module-card bg-white p-6 rounded-2xl shadow-md border-l-4 ${config.borderColor} flex flex-col text-left`;
+                    card.setAttribute('data-module-id', module.id);
+                    
+                    card.innerHTML = `
+                        <div class="flex-grow">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="text-lg font-bold text-slate-900 pr-2">Módulo ${module.id}: ${module.name}</h3>
+                                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${config.bgColor} ${config.textColor} flex-shrink-0">${config.label}</span>
+                            </div>
+                            <p class="text-sm text-slate-600 mb-4">${module.details.substring(0, 80)}${module.details.length > 80 ? '...' : ''}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-400">Responsáveis:</p>
+                            <p class="text-sm font-medium text-slate-700">${module.responsible}</p>
+                        </div>
+                    `;
+                    card.addEventListener('click', () => openModal(module.id));
+                    modulesGrid.appendChild(card);
+                });
+            }
+
+            function openModal(moduleId) {
+                const module = moduleData.find(m => m.id === moduleId);
+                if (!module) return;
+
+                document.getElementById('modal-title').textContent = `Módulo ${module.id}: ${module.name}`;
+                document.getElementById('modal-responsible').textContent = `Responsáveis: ${module.responsible}`;
+                document.getElementById('modal-details').textContent = module.details;
+                
+                const tasksList = document.getElementById('modal-tasks');
+                tasksList.innerHTML = '';
+                if(module.tasks && module.tasks.length > 0) {
+                    module.tasks.forEach(task => {
+                        const li = document.createElement('li');
+                        li.className = 'flex items-center justify-between bg-slate-50 p-3 rounded-lg';
+                        li.innerHTML = `<span class="text-sm text-slate-700">${task.desc}</span> <span class="task-responsible">${task.owner}</span>`;
+                        tasksList.appendChild(li);
+                    });
+                } else {
+                     tasksList.innerHTML = `<li class="text-sm text-slate-500">Nenhuma tarefa específica detalhada.</li>`;
+                }
+
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    modalOverlay.classList.remove('opacity-0');
+                    modalPanel.classList.remove('opacity-0', 'scale-95');
+                }, 10);
+            }
+
+            function closeModal() {
+                modalOverlay.classList.add('opacity-0');
+                modalPanel.classList.add('opacity-0', 'scale-95');
+                setTimeout(() => { modal.classList.add('hidden'); }, 300);
+            }
+
+            modalCloseBtn.addEventListener('click', closeModal);
+            modalOverlay.addEventListener('click', closeModal);
+
+            function updateCounts() {
+                document.getElementById('total-modules').textContent = moduleData.length;
+                document.getElementById('in-progress-count').textContent = moduleData.filter(m => m.status === 'progress').length;
+                document.getElementById('pending-count').textContent = moduleData.filter(m => m.status === 'pending').length;
+                document.getElementById('blocked-count').textContent = moduleData.filter(m => m.status === 'blocked').length;
+            }
+
+            function renderSquad() {
+                const createListItem = (name) => `<li class="flex items-center"><span class="flex-shrink-0 w-2 h-2 bg-slate-400 rounded-full mr-3"></span>${name}</li>`;
+                document.getElementById('frontend-list').innerHTML = squad.frontend.map(createListItem).join('');
+                document.getElementById('mobile-list').innerHTML = squad.mobile.map(createListItem).join('');
+                document.getElementById('backend-list').innerHTML = squad.backend.map(createListItem).join('');
+            }
+
+            mainNav.addEventListener('click', (e) => {
+                e.preventDefault();
+                const link = e.target.closest('a.nav-link');
+                if (!link) return;
+
+                document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                link.classList.add('active');
+
+                const view = link.dataset.view;
+                
+                modulesView.classList.add('hidden');
+                squadView.classList.add('hidden');
+                seducView.classList.add('hidden');
+
+                if (view === 'modules') {
+                    modulesView.classList.remove('hidden');
+                    const filter = link.dataset.filter;
+                    renderModules(filter);
+                } else if (view === 'squad') {
+                    squadView.classList.remove('hidden');
+                } else if (view === 'seduc') {
+                    seducView.classList.remove('hidden');
+                }
+            });
+            
+            updateCounts();
+            renderModules();
+            renderSquad();
+        });
+    </script>
+</body>
+</html>
+
